@@ -328,6 +328,21 @@ test('validateTap rejects an invalid formula class declaration', async () => {
   ]);
 });
 
+test('validateTap reports formula class name collisions with both file names', async () => {
+  const outputDir = await fs.mkdtemp(path.join(os.tmpdir(), 'brewpack-collision-'));
+  await fs.mkdir(path.join(outputDir, 'Formula'));
+  await fs.writeFile(path.join(outputDir, 'README.md'), '# demo\n');
+  const formula = `class SharedTool < Formula\n  sha256 "${'a'.repeat(64)}"\nend\n`;
+  await fs.writeFile(path.join(outputDir, 'Formula', 'first.rb'), formula);
+  await fs.writeFile(path.join(outputDir, 'Formula', 'second.rb'), formula);
+
+  const result = await validateTap(outputDir);
+  assert.equal(result.valid, false);
+  assert.deepEqual(result.errors, [
+    'Formula/second.rb: Formula class SharedTool duplicates Formula/first.rb'
+  ]);
+});
+
 test('validateTap rejects malformed Ruby syntax', async () => {
   const outputDir = await fs.mkdtemp(path.join(os.tmpdir(), 'brewpack-syntax-'));
   await initTap(fixtureDir, outputDir, { force: true });
