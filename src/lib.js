@@ -109,6 +109,7 @@ export async function validateTap(targetDir) {
     const missingFormulas = expectedFormulas.filter((file) => !formulas.includes(path.basename(file)));
     if (missingFormulas.length) return { valid: false, missing: missingFormulas };
     const formulaErrors = [];
+    const formulaClasses = new Map();
     for (const formula of formulas.filter((file) => file.endsWith('.rb'))) {
       const relativePath = `Formula/${formula}`;
       const formulaPath = path.join(formulaDir, formula);
@@ -116,6 +117,14 @@ export async function validateTap(targetDir) {
       const hasValidClass = /^class\s+[A-Z][A-Za-z0-9_]*\s+<\s+Formula\s*$/m.test(source);
       if (!hasValidClass) {
         formulaErrors.push(`${relativePath}: must declare a valid Formula subclass (for example, class Demo < Formula)`);
+      } else {
+        const formulaClass = source.match(/^class\s+([A-Z][A-Za-z0-9_]*)\s+<\s+Formula\s*$/m)[1];
+        const previousFile = formulaClasses.get(formulaClass);
+        if (previousFile) {
+          formulaErrors.push(`${relativePath}: Formula class ${formulaClass} duplicates ${previousFile}`);
+        } else {
+          formulaClasses.set(formulaClass, relativePath);
+        }
       }
       const checksum = source.match(/^\s*sha256\s+["']([^"']*)["']/m)?.[1];
       if (checksum === 'REPLACE_WITH_SHA256') {
