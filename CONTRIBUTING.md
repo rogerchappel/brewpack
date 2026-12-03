@@ -24,6 +24,8 @@ npm test
 npm run smoke
 ```
 
+`bash scripts/validate.sh` runs ordinary tests, checks, build, and smoke validation without packing the project. To explicitly inspect the npm package contents, run `npm run package:check`.
+
 ## Pull requests
 
 Include:
