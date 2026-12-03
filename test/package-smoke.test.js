@@ -1,12 +1,18 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
+
+test('ordinary validation excludes package creation and retains smoke checks', async () => {
+  const validation = await readFile(new URL('../scripts/validate.sh', import.meta.url), 'utf8');
+  assert.doesNotMatch(validation, /npm pack/);
+  assert.match(validation, /npm run smoke/);
+});
 
 test('package smoke checks package.json entrypoints against npm pack files', async () => {
   const probe = String.raw`

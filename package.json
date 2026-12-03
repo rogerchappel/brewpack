@@ -29,6 +29,7 @@
     "build": "node --eval \"import('./src/index.js')\"",
     "smoke": "node scripts/smoke.mjs",
     "package:smoke": "node scripts/package-smoke.mjs",
+    "package:check": "bash scripts/package-check.sh",
     "release:workflow-check": "node scripts/check-release-workflows.mjs",
     "release:check": "npm run release:workflow-check && npm test && npm run build && npm run smoke && npm run package:smoke",
     "lint": "npm run check"
