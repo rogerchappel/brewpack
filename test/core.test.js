@@ -101,6 +101,17 @@ test('parsePackageFixture rejects malformed binaries and tap fields', async () =
   }
 });
 
+test('formula class generation is deterministic for distinct names that normalise alike', async () => {
+  const raw = JSON.parse(await fs.readFile(path.join(fixtureDir, 'brewpack.fixture.json'), 'utf8'));
+  const first = parsePackageFixture({ ...raw, package: { ...raw.package, name: 'foo-bar' } });
+  const second = parsePackageFixture({ ...raw, package: { ...raw.package, name: 'foo bar' } });
+
+  assert.equal(first.formulaClass, 'FooBar');
+  assert.equal(second.formulaClass, 'FooBar');
+  assert.equal(renderFormula(first).match(/^class (\w+) < Formula/m)[1], 'FooBar');
+  assert.equal(renderFormula(second).match(/^class (\w+) < Formula/m)[1], 'FooBar');
+});
+
 test('buildPlan returns release metadata', async () => {
   const raw = JSON.parse(await fs.readFile(path.join(fixtureDir, 'brewpack.fixture.json'), 'utf8'));
   const spec = parsePackageFixture(raw);
