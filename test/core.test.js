@@ -29,6 +29,29 @@ test('parsePackageFixture validates required fields as non-empty strings', async
   }
 });
 
+test('parsePackageFixture accepts semantic versions with supported prerelease and build metadata', async () => {
+  const base = JSON.parse(await fs.readFile(path.join(fixtureDir, 'brewpack.fixture.json'), 'utf8'));
+  for (const version of ['0.0.0', '1.2.3-alpha.1', '2.0.0-rc.1+build.7']) {
+    const raw = structuredClone(base);
+    raw.package.version = version;
+    const spec = parsePackageFixture(raw);
+    assert.equal(spec.version, version);
+    assert.ok(renderFormula(spec).includes(`  version "${version}"\n`));
+  }
+});
+
+test('parsePackageFixture rejects versions that are not semantic versions before formula rendering', async () => {
+  const base = JSON.parse(await fs.readFile(path.join(fixtureDir, 'brewpack.fixture.json'), 'utf8'));
+  for (const version of ['1', '1.2', '01.2.3', '1.02.3', '1.2.3-', '1.2.3+']) {
+    const raw = structuredClone(base);
+    raw.package.version = version;
+    assert.throws(
+      () => parsePackageFixture(raw),
+      /fixture\.package\.version must be a valid semantic version/
+    );
+  }
+});
+
 test('parsePackageFixture normalises fixture data', async () => {
   const raw = JSON.parse(await fs.readFile(path.join(fixtureDir, 'brewpack.fixture.json'), 'utf8'));
   const spec = parsePackageFixture(raw);
