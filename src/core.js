@@ -12,6 +12,14 @@ function ensureNonEmptyString(value, label) {
   }
 }
 
+const PACKAGE_VERSION_PATTERN = /^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/;
+
+function ensurePackageVersion(value) {
+  if (typeof value !== 'string' || !PACKAGE_VERSION_PATTERN.test(value)) {
+    throw new Error('fixture.package.version must be a valid semantic version (major.minor.patch with optional prerelease and build metadata).');
+  }
+}
+
 function ensureHttpUrl(value, label) {
   if (typeof value !== 'string' || !value.trim()) {
     throw new Error(`${label} must be an absolute HTTP(S) URL.`);
@@ -96,6 +104,7 @@ export function parsePackageFixture(raw) {
   for (const field of ['name', 'version', 'description', 'license']) {
     ensureNonEmptyString(pkg[field], `fixture.package.${field}`);
   }
+  ensurePackageVersion(pkg.version);
 
   const slug = pkg.name.replace(/[^a-zA-Z0-9]+/g, '-').replace(/^-|-$/g, '').toLowerCase();
   if (!slug) {
