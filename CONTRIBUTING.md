@@ -35,3 +35,8 @@ Include:
 - any safety or release implications
 
 If you change CLI behavior, update README examples and fixtures in the same PR.
+
+
+## CI platforms
+
+Pull requests run the full `npm run release:check` suite on both `ubuntu-latest` and `macos-latest` using Node.js 22. This exercises the supported release checks on Linux and macOS; Windows is not currently part of the CI matrix.
