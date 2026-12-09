@@ -18,7 +18,7 @@ test('release workflow guard follows npm scripts and rejects publishing commands
   const pkg = JSON.parse(await readFile(path.join(root, 'package.json'), 'utf8'));
   const temp = await mkdtemp(path.join(os.tmpdir(), 'brewpack-release-guard-'));
   try {
-    await writeFile(path.join(temp, 'package.json'), JSON.stringify({ scripts: { ...pkg.scripts, smoke: 'npm publish' } }));
+    await writeFile(path.join(temp, 'package.json'), JSON.stringify({ scripts: { ...pkg.scripts, smoke: 'npm pack' } }));
     await writeFile(path.join(temp, 'check.mjs'), await readFile(path.join(root, 'scripts/check-release-workflows.mjs'), 'utf8'));
     await cp(path.join(root, '.github'), path.join(temp, '.github'), { recursive: true });
     const guard = path.join(temp, 'check.mjs');
@@ -28,6 +28,28 @@ test('release workflow guard follows npm scripts and rejects publishing commands
         stdio: 'pipe',
         env: { ...process.env, BREWPACK_RELEASE_ROOT: `${temp}${path.sep}` },
       }),
+      (error) => /publishing command/.test(error.stderr.toString()),
+    );
+  } finally {
+    await rm(temp, { recursive: true, force: true });
+  }
+});
+
+
+test('release workflow guard allows npm pack --dry-run but rejects npm pack', async () => {
+  const root = fileURLToPath(new URL('../', import.meta.url));
+  const pkg = JSON.parse(await readFile(path.join(root, 'package.json'), 'utf8'));
+  const temp = await mkdtemp(path.join(os.tmpdir(), 'brewpack-release-pack-'));
+  try {
+    await writeFile(path.join(temp, 'package.json'), JSON.stringify({ scripts: { ...pkg.scripts, smoke: 'npm pack --dry-run' } }));
+    await writeFile(path.join(temp, 'check.mjs'), await readFile(path.join(root, 'scripts/check-release-workflows.mjs'), 'utf8'));
+    await cp(path.join(root, '.github'), path.join(temp, '.github'), { recursive: true });
+    const guard = path.join(temp, 'check.mjs');
+    const env = { ...process.env, BREWPACK_RELEASE_ROOT: `${temp}${path.sep}` };
+    assert.doesNotThrow(() => execFileSync(process.execPath, [guard], { cwd: temp, stdio: 'pipe', env }));
+    await writeFile(path.join(temp, 'package.json'), JSON.stringify({ scripts: { ...pkg.scripts, smoke: 'npm pack' } }));
+    assert.throws(
+      () => execFileSync(process.execPath, [guard], { cwd: temp, stdio: 'pipe', env }),
       (error) => /publishing command/.test(error.stderr.toString()),
     );
   } finally {
