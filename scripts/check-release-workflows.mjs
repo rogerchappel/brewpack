@@ -35,7 +35,7 @@ for (const fragment of requiredDryRunFragments) {
 const scripts = packageJson.scripts ?? {};
 const visited = new Set();
 const pending = ['release:check'];
-const publishingCommand = /\b(?:npm\s+(?:publish|pack)|pnpm\s+publish|yarn\s+publish|gh\s+release\s+create)\b/i;
+const publishingCommand = /\b(?:npm\s+publish|npm\s+pack(?!\s+--dry-run\b)|pnpm\s+publish|yarn\s+publish|gh\s+release\s+create)\b/i;
 while (pending.length) {
   const name = pending.pop();
   if (visited.has(name)) continue;
