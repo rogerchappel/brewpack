@@ -212,3 +212,7 @@ npm run smoke
 npm run package:smoke
 npm run release:check
 ```
+
+## JavaScript API
+
+The package root exports a JavaScript API as well as the CLI. See [docs/api.md](docs/api.md) for the exported functions, return values, and a minimal ES module example.
