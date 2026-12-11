@@ -56,3 +56,29 @@ test('release workflow guard allows npm pack --dry-run but rejects npm pack', as
     await rm(temp, { recursive: true, force: true });
   }
 });
+
+
+test('release workflow guard requires explicit Node 22 setup and checkout', async () => {
+  const root = fileURLToPath(new URL('../', import.meta.url));
+  const pkg = JSON.parse(await readFile(path.join(root, 'package.json'), 'utf8'));
+  const guardSource = await readFile(path.join(root, 'scripts/check-release-workflows.mjs'), 'utf8');
+  const temp = await mkdtemp(path.join(os.tmpdir(), 'brewpack-release-node-'));
+  try {
+    await writeFile(path.join(temp, 'package.json'), JSON.stringify(pkg));
+    await writeFile(path.join(temp, 'check.mjs'), guardSource);
+    await cp(path.join(root, '.github'), path.join(temp, '.github'), { recursive: true });
+    const releasePath = path.join(temp, '.github/workflows/release.yml');
+    const release = await readFile(releasePath, 'utf8');
+    const env = { ...process.env, BREWPACK_RELEASE_ROOT: `${temp}${path.sep}` };
+    const guard = path.join(temp, 'check.mjs');
+
+    await writeFile(releasePath, release.replace('node-version: 22', 'node-version: 20'));
+    assert.throws(() => execFileSync(process.execPath, [guard], { cwd: temp, stdio: 'pipe', env }),
+      (error) => /release workflow must use setup-node with Node 22/.test(error.stderr.toString()));
+    await writeFile(releasePath, release.replace('node-version: 22', 'node-version: 22').replace('actions/checkout@v5', 'actions/checkout@v5').replace(/^      - uses: actions\/setup-node@v7[\s\S]*?(?=      - name: Install dependencies)/m, '',));
+    assert.throws(() => execFileSync(process.execPath, [guard], { cwd: temp, stdio: 'pipe', env }),
+      (error) => /release workflow must use setup-node with Node 22/.test(error.stderr.toString()));
+  } finally {
+    await rm(temp, { recursive: true, force: true });
+  }
+});

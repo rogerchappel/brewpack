@@ -21,6 +21,14 @@ const requiredDryRunFragments = [
 ];
 
 assert.ok(releaseBoxRef(release), 'release workflow must pin RELEASEBOX_REF');
+
+// The release workflow is tag-triggered and must keep its runtime setup explicit
+// and aligned with the Node 22 compatibility contract validated by CI's matrix.
+assert.match(release, /^on:\n  push:\n    tags:/m, 'release workflow must remain tag-triggered');
+assert.match(release, /^      - uses: actions\/setup-node@v\d+\n        with:\n          node-version: 22\n/m,
+  'release workflow must use setup-node with Node 22');
+assert.match(release, /^      - uses: actions\/checkout@v\d+/m,
+  'release workflow must explicitly check out the repository');
 assert.equal(
   releaseBoxRef(dryRun),
   releaseBoxRef(release),
@@ -47,4 +55,4 @@ while (pending.length) {
 }
 
 
-console.log(`Release workflows agree on ReleaseBox ${releaseBoxRef(release)} and the dry run is non-publishing.`);
+console.log(`Release workflows agree on ReleaseBox ${releaseBoxRef(release)}; release uses checkout/setup-node with Node 22 and the dry run is non-publishing.`);
