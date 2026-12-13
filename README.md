@@ -37,6 +37,13 @@ Generate a tap starter repo:
 node ./bin/brewpack.js init ./fixtures/sample-tool --output ./tmp/homebrew-tea-time --force
 ```
 
+`--force` allows initialization when the output directory already exists and is
+not empty. It overwrites only files that brewpack generates (the formula,
+README, and plan); unrelated files in the output directory are left untouched.
+Without `--force`, a non-empty output directory is rejected. Use a dedicated
+output directory and review generated files before relying on them; `--force`
+does not make the directory disposable or bypass any other safety checks.
+
 Validate the generated tap:
 
 ```bash
