@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
+import { parse } from 'yaml';
 
 const scriptRoot = new URL('../', import.meta.url);
 const root = process.env.BREWPACK_RELEASE_ROOT
@@ -11,6 +12,9 @@ const [release, dryRun] = await Promise.all([
   readFile(new URL('.github/workflows/release-dry-run.yml', root), 'utf8'),
 ]);
 
+const parsedRelease = parse(release);
+const parsedDryRun = parse(dryRun);
+
 const releaseBoxRef = (workflow) => workflow.match(/^\s*RELEASEBOX_REF:\s*([^\s#]+)/m)?.[1];
 const requiredDryRunFragments = [
   'node /tmp/releasebox/bin/releasebox.js check .',
@@ -19,6 +23,21 @@ const requiredDryRunFragments = [
   'cat RELEASE_NOTES.md',
   '>> "$GITHUB_STEP_SUMMARY"',
 ];
+
+const jobs = (workflow, label) => {
+  assert.ok(workflow && typeof workflow === 'object', `${label} workflow must parse as a YAML mapping`);
+  assert.ok(workflow.on, `${label} workflow must define triggers`);
+  assert.ok(workflow.permissions && typeof workflow.permissions === 'object', `${label} workflow must define explicit permissions`);
+  assert.ok(workflow.jobs && typeof workflow.jobs === 'object', `${label} workflow must define jobs`);
+  return workflow.jobs;
+};
+const releaseJobs = jobs(parsedRelease, 'release');
+const dryRunJobs = jobs(parsedDryRun, 'dry-run');
+assert.ok(parsedRelease.on.push?.tags?.length, 'release workflow must be tag-triggered');
+assert.ok(parsedDryRun.on.workflow_dispatch || parsedDryRun.on.pull_request, 'dry-run workflow must have an actionable trigger');
+assert.ok(releaseJobs.release?.steps?.some((step) => step.name === 'Create GitHub release' && /gh release create/.test(step.run ?? '')), 'release job must contain its release step');
+assert.ok(dryRunJobs['dry-run']?.steps?.some((step) => step.run === 'npm run release:check'), 'dry-run job must run release checks');
+assert.ok(dryRunJobs['dry-run']?.steps?.some((step) => step.run?.includes('releasebox.js check .')), 'dry-run job must run ReleaseBox readiness');
 
 assert.ok(releaseBoxRef(release), 'release workflow must pin RELEASEBOX_REF');
 
