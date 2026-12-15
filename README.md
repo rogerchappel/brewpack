@@ -174,6 +174,10 @@ invalid layouts include `missing`, and formula validation failures include
 - No hash fetching, credential access, analytics, or telemetry.
 - Generated formula SHA values are placeholders that must be replaced with the downloaded release archive's real 64-character hexadecimal SHA256. Validation rejects both `REPLACE_WITH_SHA256` and malformed checksums.
 
+## Supported Node.js versions
+
+The package supports Node.js 20 and newer (`engines.node: >=20`). CI runs the full `release:check` gate on Node.js 20, 22, 24, and 26; these are the maintained major versions currently covered by the project.
+
 ## Verification
 
 Run the full local gate:
