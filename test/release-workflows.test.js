@@ -13,6 +13,33 @@ test('release dry-run runs when its workflow guard changes', async () => {
   assert.match(workflow, /^\s*- scripts\/check-release-workflows\.mjs\s*$/m);
 });
 
+test('release workflow guard rejects malformed YAML and missing structural requirements', async () => {
+  const root = fileURLToPath(new URL('../', import.meta.url));
+  const pkg = JSON.parse(await readFile(path.join(root, 'package.json'), 'utf8'));
+  const temp = await mkdtemp(path.join(os.tmpdir(), 'brewpack-release-yaml-'));
+  try {
+    await writeFile(path.join(temp, 'package.json'), JSON.stringify(pkg));
+    await writeFile(path.join(temp, 'check.mjs'), await readFile(path.join(root, 'scripts/check-release-workflows.mjs'), 'utf8'));
+    await cp(path.join(root, '.github'), path.join(temp, '.github'), { recursive: true });
+    await cp(path.join(root, 'node_modules'), path.join(temp, 'node_modules'), { recursive: true });
+    const guard = path.join(temp, 'check.mjs');
+    const env = { ...process.env, BREWPACK_RELEASE_ROOT: `${temp}${path.sep}` };
+    const dryPath = path.join(temp, '.github/workflows/release-dry-run.yml');
+    const valid = await readFile(dryPath, 'utf8');
+
+    await writeFile(dryPath, 'jobs: [broken');
+    assert.throws(() => execFileSync(process.execPath, [guard], { cwd: temp, stdio: 'pipe', env }));
+    await writeFile(dryPath, valid.replace('permissions:\n  contents: read', 'permissions: null'));
+    assert.throws(() => execFileSync(process.execPath, [guard], { cwd: temp, stdio: 'pipe', env }),
+      (error) => /explicit permissions/.test(error.stderr.toString()));
+    await writeFile(dryPath, valid.replace('run: npm run release:check', 'run: npm test'));
+    assert.throws(() => execFileSync(process.execPath, [guard], { cwd: temp, stdio: 'pipe', env }),
+      (error) => /must run release checks/.test(error.stderr.toString()));
+  } finally {
+    await rm(temp, { recursive: true, force: true });
+  }
+});
+
 test('release workflow guard follows npm scripts and rejects publishing commands', async () => {
   const root = fileURLToPath(new URL('../', import.meta.url));
   const pkg = JSON.parse(await readFile(path.join(root, 'package.json'), 'utf8'));
@@ -21,6 +48,7 @@ test('release workflow guard follows npm scripts and rejects publishing commands
     await writeFile(path.join(temp, 'package.json'), JSON.stringify({ scripts: { ...pkg.scripts, smoke: 'npm pack' } }));
     await writeFile(path.join(temp, 'check.mjs'), await readFile(path.join(root, 'scripts/check-release-workflows.mjs'), 'utf8'));
     await cp(path.join(root, '.github'), path.join(temp, '.github'), { recursive: true });
+    await cp(path.join(root, 'node_modules'), path.join(temp, 'node_modules'), { recursive: true });
     const guard = path.join(temp, 'check.mjs');
     assert.throws(
       () => execFileSync(process.execPath, [guard], {
@@ -44,6 +72,7 @@ test('release workflow guard allows npm pack --dry-run but rejects npm pack', as
     await writeFile(path.join(temp, 'package.json'), JSON.stringify({ scripts: { ...pkg.scripts, smoke: 'npm pack --dry-run' } }));
     await writeFile(path.join(temp, 'check.mjs'), await readFile(path.join(root, 'scripts/check-release-workflows.mjs'), 'utf8'));
     await cp(path.join(root, '.github'), path.join(temp, '.github'), { recursive: true });
+    await cp(path.join(root, 'node_modules'), path.join(temp, 'node_modules'), { recursive: true });
     const guard = path.join(temp, 'check.mjs');
     const env = { ...process.env, BREWPACK_RELEASE_ROOT: `${temp}${path.sep}` };
     assert.doesNotThrow(() => execFileSync(process.execPath, [guard], { cwd: temp, stdio: 'pipe', env }));
@@ -67,6 +96,7 @@ test('release workflow guard requires explicit Node 22 setup and checkout', asyn
     await writeFile(path.join(temp, 'package.json'), JSON.stringify(pkg));
     await writeFile(path.join(temp, 'check.mjs'), guardSource);
     await cp(path.join(root, '.github'), path.join(temp, '.github'), { recursive: true });
+    await cp(path.join(root, 'node_modules'), path.join(temp, 'node_modules'), { recursive: true });
     const releasePath = path.join(temp, '.github/workflows/release.yml');
     const release = await readFile(releasePath, 'utf8');
     const env = { ...process.env, BREWPACK_RELEASE_ROOT: `${temp}${path.sep}` };
