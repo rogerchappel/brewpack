@@ -51,5 +51,8 @@
   "bugs": {
     "url": "https://github.com/rogerchappel/brewpack/issues"
   },
-  "homepage": "https://github.com/rogerchappel/brewpack#readme"
+  "homepage": "https://github.com/rogerchappel/brewpack#readme",
+  "devDependencies": {
+    "yaml": "^2.9.1"
+  }
 }
