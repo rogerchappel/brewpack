@@ -105,9 +105,10 @@ test('release workflow guard requires explicit Node 22 setup and checkout', asyn
     await writeFile(releasePath, release.replace('node-version: 22', 'node-version: 20'));
     assert.throws(() => execFileSync(process.execPath, [guard], { cwd: temp, stdio: 'pipe', env }),
       (error) => /release workflow must use setup-node with Node 22/.test(error.stderr.toString()));
-    await writeFile(releasePath, release.replace('node-version: 22', 'node-version: 22').replace('actions/checkout@v5', 'actions/checkout@v5').replace(/^      - uses: actions\/setup-node@v7[\s\S]*?(?=      - name: Install dependencies)/m, '',));
+    const withoutCheckout = release.replace(/^      - uses: actions\/checkout@v5[\s\S]*?(?=      - uses: actions\/setup-node@v7)/m, '');
+    await writeFile(releasePath, withoutCheckout);
     assert.throws(() => execFileSync(process.execPath, [guard], { cwd: temp, stdio: 'pipe', env }),
-      (error) => /release workflow must use setup-node with Node 22/.test(error.stderr.toString()));
+      (error) => /release workflow must explicitly check out the repository/.test(error.stderr.toString()));
   } finally {
     await rm(temp, { recursive: true, force: true });
   }
