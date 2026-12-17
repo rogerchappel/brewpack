@@ -7,11 +7,13 @@ const root = process.env.BREWPACK_RELEASE_ROOT
   ? new URL(`file://${process.env.BREWPACK_RELEASE_ROOT}/`)
   : scriptRoot;
 const packageJson = JSON.parse(await readFile(new URL('package.json', root), 'utf8'));
-const [release, dryRun] = await Promise.all([
+const [ci, release, dryRun] = await Promise.all([
+  readFile(new URL('.github/workflows/ci.yml', root), 'utf8'),
   readFile(new URL('.github/workflows/release.yml', root), 'utf8'),
   readFile(new URL('.github/workflows/release-dry-run.yml', root), 'utf8'),
 ]);
 
+const parsedCi = parse(ci);
 const parsedRelease = parse(release);
 const parsedDryRun = parse(dryRun);
 
@@ -34,6 +36,15 @@ const jobs = (workflow, label) => {
 const releaseJobs = jobs(parsedRelease, 'release');
 const dryRunJobs = jobs(parsedDryRun, 'dry-run');
 assert.ok(parsedRelease.on.push?.tags?.length, 'release workflow must be tag-triggered');
+assert.match(ci, /^      - uses: actions\/setup-node@v\d+\n/m,
+  'CI workflow must explicitly set up Node');
+assert.equal(
+  ci.match(/^      - uses: actions\/setup-node@(v\d+)$/m)?.[1],
+  release.match(/^      - uses: actions\/setup-node@(v\d+)$/m)?.[1],
+  'CI and release workflows must use the same setup-node major',
+);
+assert.ok(parsedCi.jobs?.test?.steps?.some((step) => step.uses?.startsWith('actions/setup-node@')),
+  'CI test job must use setup-node');
 assert.ok(parsedDryRun.on.workflow_dispatch || parsedDryRun.on.pull_request, 'dry-run workflow must have an actionable trigger');
 assert.ok(releaseJobs.release?.steps?.some((step) => step.name === 'Create GitHub release' && /gh release create/.test(step.run ?? '')), 'release job must contain its release step');
 assert.ok(dryRunJobs['dry-run']?.steps?.some((step) => step.run === 'npm run release:check'), 'dry-run job must run release checks');
@@ -74,4 +85,4 @@ while (pending.length) {
 }
 
 
-console.log(`Release workflows agree on ReleaseBox ${releaseBoxRef(release)}; release uses checkout/setup-node with Node 22 and the dry run is non-publishing.`);
+console.log(`CI and release workflows agree on setup-node; release workflows agree on ReleaseBox ${releaseBoxRef(release)}, release uses Node 22, and dry run is non-publishing.`);
