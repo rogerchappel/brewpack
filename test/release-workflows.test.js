@@ -64,6 +64,29 @@ test('release workflow guard follows npm scripts and rejects publishing commands
 });
 
 
+test('workflow guard requires CI and release setup-node majors to match', async () => {
+  const root = fileURLToPath(new URL('../', import.meta.url));
+  const pkg = JSON.parse(await readFile(path.join(root, 'package.json'), 'utf8'));
+  const temp = await mkdtemp(path.join(os.tmpdir(), 'brewpack-release-action-major-'));
+  try {
+    await writeFile(path.join(temp, 'package.json'), JSON.stringify(pkg));
+    await writeFile(path.join(temp, 'check.mjs'), await readFile(path.join(root, 'scripts/check-release-workflows.mjs'), 'utf8'));
+    await cp(path.join(root, '.github'), path.join(temp, '.github'), { recursive: true });
+    await cp(path.join(root, 'node_modules'), path.join(temp, 'node_modules'), { recursive: true });
+    const ciPath = path.join(temp, '.github/workflows/ci.yml');
+    const ci = await readFile(ciPath, 'utf8');
+    const env = { ...process.env, BREWPACK_RELEASE_ROOT: `${temp}${path.sep}` };
+    const guard = path.join(temp, 'check.mjs');
+
+    assert.doesNotThrow(() => execFileSync(process.execPath, [guard], { cwd: temp, stdio: 'pipe', env }));
+    await writeFile(ciPath, ci.replace('actions/setup-node@v7', 'actions/setup-node@v5'));
+    assert.throws(() => execFileSync(process.execPath, [guard], { cwd: temp, stdio: 'pipe', env }),
+      (error) => /CI and release workflows must use the same setup-node major/.test(error.stderr.toString()));
+  } finally {
+    await rm(temp, { recursive: true, force: true });
+  }
+});
+
 test('release workflow guard allows npm pack --dry-run but rejects npm pack', async () => {
   const root = fileURLToPath(new URL('../', import.meta.url));
   const pkg = JSON.parse(await readFile(path.join(root, 'package.json'), 'utf8'));
