@@ -13,6 +13,14 @@ test('release dry-run runs when its workflow guard changes', async () => {
   assert.match(workflow, /^\s*- scripts\/check-release-workflows\.mjs\s*$/m);
 });
 
+test('release notes are generated and consumed outside the checkout', async () => {
+  const root = fileURLToPath(new URL('../', import.meta.url));
+  const workflow = await readFile(path.join(root, '.github/workflows/release.yml'), 'utf8');
+  assert.match(workflow, /node \/tmp\/releasebox\/bin\/releasebox\.js notes \. > \"\$RUNNER_TEMP\/RELEASE_NOTES\.md\"/);
+  assert.match(workflow, /--notes-file \"\$RUNNER_TEMP\/RELEASE_NOTES\.md\"/);
+  assert.doesNotMatch(workflow, /(?:>|--notes-file\s+)\s*RELEASE_NOTES\.md/);
+});
+
 test('release workflow guard rejects malformed YAML and missing structural requirements', async () => {
   const root = fileURLToPath(new URL('../', import.meta.url));
   const pkg = JSON.parse(await readFile(path.join(root, 'package.json'), 'utf8'));
