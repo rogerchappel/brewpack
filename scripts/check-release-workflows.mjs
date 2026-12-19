@@ -47,6 +47,13 @@ assert.ok(parsedCi.jobs?.test?.steps?.some((step) => step.uses?.startsWith('acti
   'CI test job must use setup-node');
 assert.ok(parsedDryRun.on.workflow_dispatch || parsedDryRun.on.pull_request, 'dry-run workflow must have an actionable trigger');
 assert.ok(releaseJobs.release?.steps?.some((step) => step.name === 'Create GitHub release' && /gh release create/.test(step.run ?? '')), 'release job must contain its release step');
+const releaseSteps = releaseJobs.release?.steps ?? [];
+const releaseNotesStep = releaseSteps.find((step) => step.name === 'Generate release notes');
+const createReleaseStep = releaseSteps.find((step) => step.name === 'Create GitHub release');
+assert.ok(releaseNotesStep?.run && /\$RUNNER_TEMP\/RELEASE_NOTES\.md/.test(releaseNotesStep.run),
+  'release notes must be written outside the checkout');
+assert.ok(createReleaseStep?.run && /--notes-file\s+\"?\$RUNNER_TEMP\/RELEASE_NOTES\.md/.test(createReleaseStep.run),
+  'release creation must read notes from the runner temp directory');
 assert.ok(dryRunJobs['dry-run']?.steps?.some((step) => step.run === 'npm run release:check'), 'dry-run job must run release checks');
 assert.ok(dryRunJobs['dry-run']?.steps?.some((step) => step.run?.includes('releasebox.js check .')), 'dry-run job must run ReleaseBox readiness');
 

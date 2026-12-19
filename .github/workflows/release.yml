@@ -40,8 +40,8 @@ jobs:
       - name: Build package
         run: npm pack
       - name: Generate release notes
-        run: node /tmp/releasebox/bin/releasebox.js notes . > RELEASE_NOTES.md
+        run: node /tmp/releasebox/bin/releasebox.js notes . > "$RUNNER_TEMP/RELEASE_NOTES.md"
       - name: Create GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "${GITHUB_REF_NAME}" --notes-file RELEASE_NOTES.md *.tgz
+        run: gh release create "${GITHUB_REF_NAME}" --notes-file "$RUNNER_TEMP/RELEASE_NOTES.md" *.tgz
