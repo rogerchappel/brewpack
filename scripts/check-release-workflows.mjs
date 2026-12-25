@@ -45,6 +45,8 @@ assert.equal(
 );
 assert.ok(parsedCi.jobs?.test?.steps?.some((step) => step.uses?.startsWith('actions/setup-node@')),
   'CI test job must use setup-node');
+assert.equal(parsedCi.jobs?.test?.['timeout-minutes'], 30,
+  'CI test job must have a 30-minute timeout');
 assert.ok(parsedDryRun.on.workflow_dispatch || parsedDryRun.on.pull_request, 'dry-run workflow must have an actionable trigger');
 assert.ok(releaseJobs.release?.steps?.some((step) => step.name === 'Create GitHub release' && /gh release create/.test(step.run ?? '')), 'release job must contain its release step');
 const releaseSteps = releaseJobs.release?.steps ?? [];
