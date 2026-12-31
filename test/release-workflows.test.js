@@ -95,6 +95,33 @@ test('workflow guard requires CI and release setup-node majors to match', async 
   }
 });
 
+test('release workflow guard rejects wrapped and scoped publish commands', async () => {
+  const root = fileURLToPath(new URL('../', import.meta.url));
+  const pkg = JSON.parse(await readFile(path.join(root, 'package.json'), 'utf8'));
+  const temp = await mkdtemp(path.join(os.tmpdir(), 'brewpack-release-wrappers-'));
+  try {
+    await writeFile(path.join(temp, 'check.mjs'), await readFile(path.join(root, 'scripts/check-release-workflows.mjs'), 'utf8'));
+    await cp(path.join(root, '.github'), path.join(temp, '.github'), { recursive: true });
+    await cp(path.join(root, 'node_modules'), path.join(temp, 'node_modules'), { recursive: true });
+    const env = { ...process.env, BREWPACK_RELEASE_ROOT: `${temp}${path.sep}` };
+    for (const command of [
+      'npm --workspace packages/example publish',
+      'corepack pnpm publish',
+      'npm exec -- npm publish',
+      'npx --yes npm publish',
+      'yarn workspace example publish',
+      'npm publish --access public',
+    ]) {
+      await writeFile(path.join(temp, 'package.json'), JSON.stringify({ scripts: { ...pkg.scripts, smoke: command } }));
+      assert.throws(() => execFileSync(process.execPath, [path.join(temp, 'check.mjs')], {
+        cwd: temp, stdio: 'pipe', env,
+      }), (error) => /publishing command/.test(error.stderr.toString()), command);
+    }
+  } finally {
+    await rm(temp, { recursive: true, force: true });
+  }
+});
+
 test('release workflow guard allows npm pack --dry-run but rejects npm pack', async () => {
   const root = fileURLToPath(new URL('../', import.meta.url));
   const pkg = JSON.parse(await readFile(path.join(root, 'package.json'), 'utf8'));
