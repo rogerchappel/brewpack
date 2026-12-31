@@ -82,14 +82,18 @@ for (const fragment of requiredDryRunFragments) {
 const scripts = packageJson.scripts ?? {};
 const visited = new Set();
 const pending = ['release:check'];
-const publishingCommand = /\b(?:npm\s+publish|npm\s+pack(?!\s+--dry-run\b)|pnpm\s+publish|yarn\s+publish|gh\s+release\s+create)\b/i;
+// Match package-manager launchers after optional corepack/npx/npm exec wrappers.
+// A command string is guarded conservatively: any publish invocation is forbidden,
+// while npm pack is allowed only when its first option is --dry-run.
+const publishingCommand = /(?:^|[;&|\n]\s*)(?:(?:corepack|npx)\s+)?(?:npm(?:\s+--[^\s]+|\s+--workspace(?:=|\s+)[^\s]+|\s+exec(?:\s+--)?)*\s+publish|(?:pnpm|yarn)(?:\s+\S+)*\s+publish|npm\s+pack(?!\s+--dry-run(?:\s|$))|gh\s+release\s+create)\b/i;
+const wrappedPublish = /\b(?:npm\s+exec(?:\s+[^;&|\n]+)?|(?:corepack|npx)\s+[^;&|\n]+?)(?:^|\s+|--\s*)npm\s+publish\b/i;
 while (pending.length) {
   const name = pending.pop();
   if (visited.has(name)) continue;
   visited.add(name);
   assert.ok(scripts[name], `release:check references missing npm script: ${name}`);
   const command = scripts[name];
-  assert.ok(!publishingCommand.test(command), `release:check script ${name} contains publishing command: ${command}`);
+  assert.ok(!publishingCommand.test(command) && !wrappedPublish.test(command), `release:check script ${name} contains publishing command: ${command}`);
   for (const [, dependency] of command.matchAll(/\bnpm\s+run\s+([\w:-]+)/g)) pending.push(dependency);
 }
 
